@@ -1,5 +1,5 @@
 /* Gammon Ledger service worker — build b420fafdc7, Firebase SDK 12.19.0 */
-const CACHE = "gammon-a20caf13f3";
+const CACHE = "gammon-6b2e5b65ff";
 const FONTS = "gammon-fonts";
 const SHELL = [
   "./", "./index.html", "./manifest.webmanifest", "./firebase-config.js", "./backend-firebase.js",
