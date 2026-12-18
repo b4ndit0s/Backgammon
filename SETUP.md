@@ -3,7 +3,7 @@
 Two parts: put the site on GitHub Pages (5 minutes), then switch on online
 play with a free Firebase project (about 10 minutes). The first part alone
 gives you the full game against the computer; the second adds playing
-friends and chat.
+friends online.
 
 ---
 
@@ -75,15 +75,8 @@ old one). Reload the site; the **Online** tab now lets you create and join games
   (it's also under **Online → Your games**) — live if you're both on, or a move
   at a time.
 - A green dot next to your friend's name means they have the game open now.
-- **Chat** sits under the board. Only the two players can see it. Tap the
-  smiley for emoji, the picture button to send a photo (it's shrunk to a few
-  hundred KB first), or a photo of the board if you want to argue about a move.
-- **Vanish** (top of the chat) makes the messages and photos you send disappear
-  10 seconds after your opponent has them on screen — from both screens and
-  from the database. If they're not looking, it waits until they are. It can't
-  stop a screenshot.
 - **Games are private once both players have joined.** Nobody else can watch,
-  join or read the chat, even with the link — they're told the game is private.
+  join or look at the game, even with the link — they're told the game is private.
   While a game is still waiting for its second player, anyone with the code can
   take the seat (and anyone on the site can, if it's listed in Open games).
 

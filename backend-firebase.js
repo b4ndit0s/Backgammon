@@ -16,7 +16,9 @@
      watch(code, cb, onErr)  -> unsubscribe             live match document
      mine(uid)               -> Promise<[match]>        matches this player sits in
      openGames()             -> Promise<[match]>        listed matches with an empty seat
-     touch(code, patch)      -> Promise                 small field update (presence)
+     touch(code, patch)      -> Promise                 small field update
+     presenceSet(code,uid,ts)-> Promise                 "I'm here" marker, kept beside the game
+     presenceWatch(code, cb) -> unsubscribe             {uid: last seen} for both players
      chatSend(code, m)       -> Promise
      chatDelete(code, id)    -> Promise                 removes a vanishing message
      chatWatch(code, cb)     -> unsubscribe             last 60 messages, oldest first, with ids
@@ -128,6 +130,18 @@
 
       touch: function (code, patch) {
         return matches.doc(code).update(clean(patch));
+      },
+
+      presenceSet: function (code, uid, ts) {
+        return matches.doc(code).collection("presence").doc(uid).set({ ts: ts });
+      },
+
+      presenceWatch: function (code, cb) {
+        return matches.doc(code).collection("presence").onSnapshot(function (q) {
+          var m = {};
+          q.docs.forEach(function (d) { m[d.id] = d.data().ts || 0; });
+          cb(m);
+        }, function () {});
       },
 
       chatSend: function (code, msg) {

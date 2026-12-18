@@ -159,10 +159,6 @@ input.txt:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .chatin{display:flex;gap:6px;border-top:1px solid var(--line);padding:8px}
 .chatin .btn{flex:none}
 .chat .hd{gap:8px}
-.vanbtn{font:inherit;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--ink-2);cursor:pointer;white-space:nowrap}
-.vanbtn[aria-pressed="true"]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
-.chat.vanish .chatin{background:var(--sunken)}
-.chat.vanish #chatText{border-style:dashed}
 .iconbtn{flex:none;width:40px;height:40px;padding:0;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);font-size:19px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .iconbtn[aria-expanded="true"]{background:var(--surface-2);border-color:var(--ink-3)}
 .iconbtn svg{width:20px;height:20px}
@@ -176,7 +172,25 @@ input.txt:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .msg.van{border:1.5px dashed var(--ink-3)}
 .msg .van-t{display:block;font-size:10.5px;font-weight:600;color:var(--clay-d);margin-top:1px}
 .msg.gone{opacity:0;transform:scale(.96);transition:opacity .35s,transform .35s}
-.chatnote{font-size:11.5px;color:var(--ink-3);padding:0 11px 6px}
+.chatlog{position:relative}
+.msg{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .18s ease}
+.msg.drag{transition:none}
+.msg .q{display:block;border-left:3px solid var(--ink-3);border-radius:0;background:var(--felt);padding:3px 8px;margin:0 0 4px;font-size:12.5px;line-height:1.35;color:var(--ink-2);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg .q b{display:block;font-size:11.5px;color:var(--ink)}
+.msg.big .q{font-size:12.5px}
+.msg.pic .q{margin:2px 2px 4px}
+.rbtn{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .12s}
+.msg.me .rbtn{left:-34px}
+.msg.them .rbtn{right:-34px}
+.msg.showreply .rbtn{opacity:1;pointer-events:auto}
+@media (hover:hover){.msg:hover .rbtn{opacity:1;pointer-events:auto}}
+.msg.flash{box-shadow:0 0 0 2px var(--blue)}
+.replybar{display:flex;align-items:center;gap:8px;padding:7px 11px;border-top:1px solid var(--line);background:var(--surface-2);font-size:13px}
+.replybar .rq{flex:1;min-width:0;border-left:3px solid var(--blue);padding-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2)}
+.replybar .rq b{color:var(--ink)}
+.replybar button{flex:none;width:28px;height:28px;border-radius:50%;border:0;background:none;color:var(--ink-2);font-size:16px;cursor:pointer}
+#sheet{touch-action:manipulation}
+#sheet .mp{-webkit-user-select:none;user-select:none}
 .lightbox{position:fixed;inset:0;z-index:50;background:rgba(10,12,11,.88);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
 .lightbox img{max-width:100%;max-height:100%;border-radius:8px}
 .opengames{display:flex;flex-direction:column}
@@ -239,11 +253,11 @@ input.txt:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
     <div id="matbox" hidden style="margin-top:10px"></div>
     
     <div id="chat" class="chat" hidden>
-      <div class="hd"><span><span class="lbl">Chat</span> <span class="cap" id="chatWho"></span></span><button type="button" class="vanbtn" id="chatVanish" aria-pressed="false" title="Messages you send disappear 10 seconds after your opponent sees them">Vanish off</button></div>
+      <div class="hd"><span><span class="lbl">Chat</span> <span class="cap" id="chatWho"></span></span></div>
       <div class="chatlog" id="chatLog" aria-live="polite"></div>
-      <p class="chatnote" id="chatNote" hidden>Vanish mode: what you send now disappears 10 seconds after it's been seen.</p>
       <div class="chips" id="chatChips"></div>
       <div class="emojis" id="chatEmojis" hidden></div>
+      <div class="replybar" id="chatReply" hidden><span class="rq" id="chatReplyQ"></span><button type="button" id="chatReplyX" aria-label="Cancel reply">&#10005;</button></div>
       <form class="chatin" id="chatForm">
         <button type="button" class="iconbtn" id="chatEmojiBtn" aria-label="Emoji" aria-expanded="false" aria-controls="chatEmojis">&#128578;</button>
         <button type="button" class="iconbtn" id="chatPicBtn" aria-label="Send a photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M21 17l-5.5-5.5L6 20"/></svg></button>
@@ -371,7 +385,7 @@ var M,G,ui,db=null,hist=[],histUnsub=null;
 var CTRL=null,ONLINE=null;
 /* test hooks: GAMMON_SPEED scales animation delays; the debug getter is read-only use */
 function T(ms){return ms*(window.GAMMON_SPEED||1)}
-window.__gammonDebug=function(){return{G:G,M:M}};
+window.__gammonDebug=function(){return{G:G,M:M,tap:tap}};
 function newMatch(target){
 if(CTRL&&CTRL.detach)CTRL.detach();
 M={target:target,sc:{1:0,"-1":0},gameNo:0,games:[],done:false};
@@ -506,10 +520,12 @@ while(i<L.length){var a=null,b=null;
  if(L[i].pl===P){a=L[i];i++;if(i<L.length&&L[i].pl===A){b=L[i];i++}}
  else{b=L[i];i++}
  rows.push([a,b])}
-var h="";
+var h="",myn=0;
 for(var r=0;r<rows.length;r++){
+ var mine=rows[r][0],tag="";
+ if(mine&&!mine.cube){myn++;tag=' data-myn="'+myn+'"'}
  h+='<div class="ln"><span class="n">'+(r+1)+'</span>'+
-    '<span class="mp">'+(rows[r][0]?cellTxt(rows[r][0]):"")+'</span>'+
+    '<span class="mp"'+tag+'>'+(mine?cellTxt(mine):"")+'</span>'+
     '<span class="ma">'+(rows[r][1]?cellTxt(rows[r][1]):"")+'</span></div>'}
 if(!rows.length)h='<div class="empty">No moves yet.</div>';
 $("sheet").innerHTML=h}
@@ -625,7 +641,7 @@ G.trail=[];draw();
 var head=who+" <b>"+dice[0]+"-"+dice[1]+"</b>"+(dice.length===4?" (doubles)":"")+": ";
 if(!seq.length){G.log.push({pl:A,dice:dice.slice(0,2),moves:[]});
  say(head+"no legal move.");
- setTimeout(function(){G.dice=[];draw();done(head+"no legal move.",true)},T(1400));return}
+ setTimeout(function(){G.dice=[];draw();done(head+"no legal move.",true)},T(CTRL?900:1400));return}
 say(head+"thinking.");
 var k=0,shown=[],mat=[];
 (function next(){
@@ -643,7 +659,7 @@ var k=0,shown=[],mat=[];
  var ix=G.dice.indexOf(m.d);if(ix>-1)G.dice.splice(ix,1);
  G.usedDice.push(m.d);
  k++;draw();say(head+shown.join(", ")+".");
- setTimeout(next,T(CTRL?1100:1450))})()}
+ setTimeout(next,T(CTRL?500:1450))})()}
 
 /* ---------- cube ---------- */
 function winChanceA(){
@@ -1084,6 +1100,7 @@ var code=null,side=null,opp=null,spect=false;
 var doc=null,unsub=null,chatUnsub=null;
 var applied=0,curNo=0,busyTx=false,animating=false,startedRoll=-1,settleKey="";
 var chains={},lastDice={},hb=null,warnMsg="",verifiedTo={};
+var rollSave=null,turnQueued=false,presUnsub=null,presMap={},barTick=null;
 var chatMsgs=[],lastSend=0,selLen=3,mineCache=[];
 var api={};
 
@@ -1185,11 +1202,14 @@ function movesOK(s0,dice,seq){
 function flip(m){return{f:25-m.f,t:25-m.t,d:m.d}}
 
 /* ---------- backend ---------- */
+/* All four files download at once; async=false keeps them running in order. */
 function loadScripts(){
+ ["https://firestore.googleapis.com","https://identitytoolkit.googleapis.com","https://securetoken.googleapis.com"].forEach(function(h){
+  var l=document.createElement("link");l.rel="preconnect";l.href=h;l.crossOrigin="anonymous";document.head.appendChild(l)});
  var list=["vendor/firebase-app-compat.js","vendor/firebase-auth-compat.js","vendor/firebase-firestore-compat.js","backend-firebase.js"];
- return list.reduce(function(p,src){return p.then(function(){return new Promise(function(res,rej){
-  var el=document.createElement("script");el.src=src;el.onload=res;el.onerror=function(){rej(new Error("load"))};
-  document.head.appendChild(el)})})},Promise.resolve())}
+ return Promise.all(list.map(function(src){return new Promise(function(res,rej){
+  var el=document.createElement("script");el.src=src;el.async=false;el.onload=res;el.onerror=function(){rej(new Error("load"))};
+  document.head.appendChild(el)})}))}
 function start(){
  if(booting)return booting;
  if(!cfg&&!MOCK)return Promise.reject(new Error("noconfig"));
@@ -1257,6 +1277,9 @@ function detach(quiet){
  if(unsub)unsub();unsub=null;
  if(chatUnsub)chatUnsub();chatUnsub=null;
  if(hb)clearInterval(hb);hb=null;
+ if(presUnsub)presUnsub();presUnsub=null;presMap={};
+ if(barTick)clearInterval(barTick);barTick=null;
+ rollSave=null;turnQueued=false;clearReply();
  var was=CTRL===api;
  code=null;doc=null;side=null;spect=false;busyTx=false;animating=false;
  if(was)CTRL=null;
@@ -1270,9 +1293,14 @@ function onDoc(d){
  if(!d){say("There's no game with that code.");detach();return}
  if(d.host.uid!==uid&&!(d.guest&&d.guest.uid===uid)&&d.guest){privateGame(d.code);return}
  doc=d;
+ /* Work the seat out afresh on every update. The first update can be an old
+    cached copy from before you joined (an empty seat); the next one has you
+    in it, and must take you out of "looking at an open seat" mode. */
+ var wasLooking=spect;spect=false;
  if(d.host.uid===uid)side="h";
  else if(d.guest&&d.guest.uid===uid)side="g";
  else{side="h";spect=true}   // an open seat you could take
+ if(wasLooking&&!spect){settleKey="";$("matbox").hidden=true;$("matbox").innerHTML=""}
  opp=other(side);
  bar();
  if(busyTx||animating)return;
@@ -1281,7 +1309,7 @@ function sync(){
  var d=doc;if(!d)return;
  if(spect&&!d.guest&&d.phase==="waiting"){offerSeat();return}
  if(d.phase==="waiting"){waiting();return}
- if(!chatUnsub&&!spect)chatStart();
+ if(!chatUnsub&&!spect&&d.guest&&chatOn())chatStart();
  if(!hb&&!spect)presence();
  if(spect||d.cur.no!==curNo||d.cur.events.length<applied){rebuild();return}
  if(d.cur.events.length>applied){nextEvent();return}
@@ -1422,12 +1450,22 @@ function fail(e){
   :"That didn't go through ("+m+"). Check your connection; the board has been refreshed.";
  if(doc){settleKey="";rebuild()}
  say(why)}
+/* Both halves of each roll are already known in this browser (your own dice
+   key, and the half your opponent revealed when they finished their turn),
+   so the dice are shown straight away and saved in the background. The saved
+   roll is worked out again from the same keys, so it can't come out
+   differently. Moves you make meanwhile are sent once the roll is saved. */
 function roll(){
  if(busyTx||spect||!doc)return;
+ var c1=doc.cur,c0=curNo,shown=null;
  G.busy=true;draw();say("Rolling.");busyTx=true;
- var c0=curNo;
- chainFor(code,c0,side,false).then(function(ch){
+ var p=chainFor(code,c0,side,false).then(async function(ch){
   if(!ch)throw new Error("nokey");
+  var r=c1.rolls+1,th=c1.chain&&c1.chain[other(side)];
+  if(doc&&doc.cur===c1&&c1.turn===side&&c1.step==="roll"&&!c1.offer&&th&&th.rev.length>=r){
+   shown=await diceFor(side==="h"?ch[r]:th.rev[r-1],side==="h"?th.rev[r-1]:ch[r],r);
+   lastDice[side]=shown;startedRoll=c1.events.length;applied=c1.events.length+1;
+   beginPlayerTurn(shown)}
   return be.update(code,async function(d){
    var c=d.cur;
    if(d.phase!=="play"||c.no!==c0||c.turn!==side||c.step!=="roll"||c.offer)throw new Error("state");
@@ -1436,15 +1474,21 @@ function roll(){
    if(th.rev.length<r)throw new Error("waiting for "+OPP);
    me.rev.push(ch[r]);
    var dice=await diceFor(side==="h"?ch[r]:th.rev[r-1],side==="h"?th.rev[r-1]:ch[r],r);
+   if(shown&&shown.join()!==dice.join())throw new Error("state");
    c.events.push({k:"roll",by:side,r:r,dice:dice});
    c.rolls=r;c.step="move";c.dice=dice;d.updated=Date.now();
-   return{data:d,result:{dice:dice,n:c.events.length}}})})
- .then(function(res){busyTx=false;applied=res.n;startedRoll=res.n-1;lastDice[side]=res.dice;
-   beginPlayerTurn(res.dice);sync()})
- .catch(fail)}
+   return{data:d,result:{dice:dice,n:c.events.length}}})});
+ rollSave=p;
+ p.then(function(res){
+   rollSave=null;
+   if(!shown){applied=res.n;startedRoll=res.n-1;lastDice[side]=res.dice;busyTx=false;beginPlayerTurn(res.dice);sync();return}
+   if(!turnQueued){busyTx=false;sync()}},
+  function(e){rollSave=null;turnQueued=false;fail(e)})}
 function turnDone(){
  if(!doc)return;
  busyTx=true;say("Sending your move.");
+ if(rollSave){turnQueued=true;
+  rollSave.then(function(){turnQueued=false;turnDone()},function(){});return}
  var moves=G.moves.map(function(m){return{f:m.f,t:m.t,d:m.d}});
  var won=G.s.off[P]===15,pts=won?G.cube*winVal(G.s,A):0;
  var kind=won?(pts>=3*G.cube?"backgammon":(pts>=2*G.cube?"gammon":"single")):"";
@@ -1534,7 +1578,9 @@ function rematch(btn){
 function bar(){
  var el=$("olbar");if(!el||!doc)return;el.hidden=false;
  var d=doc,on=false;
- if(!spect&&d.seen&&d.seen[opp])on=(Date.now()-d.seen[opp])<HEARTBEAT*2.2;
+ if(!spect&&d.guest){
+  var ou=(opp==="h"?d.host:d.guest).uid,last=Math.max(presMap[ou]||0,(d.seen&&d.seen[opp])||0);
+  on=last>0&&(Date.now()-last)<HEARTBEAT*2.2}
  var h;
  if(spect)h='<span class="dot"></span><span><b>'+esc(d.host.name)+'</b> is looking for an opponent</span>';
  else if(!d.guest)h='<span class="dot"></span><span>Waiting for a friend to join</span>';
@@ -1595,92 +1641,107 @@ function copy(t){
  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(function(){return true},function(){return false});
  return Promise.resolve(false)}
 
-/* ---------- presence ---------- */
+/* ---------- presence ----------
+   "Online now" is kept in its own small record under the game, so the
+   heartbeat never touches the game itself (no extra game updates on both
+   phones, and no clashing with a move being saved). */
+function beat(){
+ if(!code||spect||document.hidden||!be)return;
+ if(be.presenceSet)be.presenceSet(code,uid,Date.now()).catch(function(){});
+ else{var p={};p["seen."+side]=Date.now();be.touch(code,p).catch(function(){})}}
 function presence(){
  if(hb)clearInterval(hb);
- var beat=function(){if(!code||spect||document.hidden||!be)return;
-  var p={};p["seen."+side]=Date.now();be.touch(code,p).catch(function(){})};
- beat();hb=setInterval(beat,HEARTBEAT)}
+ beat();hb=setInterval(beat,HEARTBEAT);
+ if(!presUnsub&&be.presenceWatch)presUnsub=be.presenceWatch(code,function(m){presMap=m||{};bar()});
+ if(barTick)clearInterval(barTick);
+ barTick=setInterval(function(){if(code&&doc)bar()},30000)}
 document.addEventListener("visibilitychange",function(){
- if(!document.hidden&&code&&!spect&&be){var p={};p["seen."+side]=Date.now();be.touch(code,p).catch(function(){})}
+ if(!document.hidden)beat();
  title();if(!document.hidden)markTab()});
 
 /* ---------- chat ----------
-   Text (emoji included), photos and vanishing messages.
-   Photos are shrunk in the browser and stored inline in the chat message,
-   so no separate file storage (and no Firebase billing) is needed.
-   A vanishing message is deleted 10 seconds after the RECIPIENT first has
-   it on screen, so it can't vanish before they've seen it. */
+   Text, emoji and photos, hidden until unlocked on this device.
+   Unlock: tap your second move in the move sheet three times quickly; the
+   same gesture hides it again. While hidden there's no badge or other sign of
+   new messages, and nothing is downloaded; unlocking shows everything.
+   Photos are shrunk in the browser and stored inline in the chat message.
+   Replies carry a short copy of the message they quote. Messages sent with
+   the old Vanish option still disappear 10 seconds after being seen. */
 var VANISH_MS=window.GAMMON_VANISH_MS||10000,VANISH_MAX=86400000;
-var vanSeen={},vanDeleting={},vanTick=null,vanMode=false;
+var vanSeen={},vanDeleting={},shownIds=[],replyTo=null,suppressClick=0;
+function chatOn(){return lsGet("gl-chat-on")==="1"}
 function chatStart(){
- if(!be||!code)return;
- if(chatUnsub)chatUnsub();
- chatMsgs=[];vanSeen={};vanDeleting={};$("chat").hidden=false;
+ if(!be||!code||spect)return;
+ if(!chatOn()){chatStop();return}
+ if(chatUnsub)return;
+ chatMsgs=[];shownIds=[];vanSeen={};
+ $("chatLog").innerHTML="";delete $("chatLog").dataset.init;
+ $("chat").hidden=false;
  $("chatWho").textContent="with "+oppName();
- setVanish(lsGet("gl-vanish:"+code)==="1");
  chatUnsub=be.chatWatch(code,function(list){chatMsgs=list||[];renderChat()})}
-function setVanish(on){
- vanMode=!!on;
- var b=$("chatVanish");if(!b)return;
- b.setAttribute("aria-pressed",String(vanMode));b.textContent=vanMode?"Vanish on":"Vanish off";
- $("chat").classList.toggle("vanish",vanMode);
- $("chatNote").hidden=!vanMode;
- $("chatText").placeholder=vanMode?"Vanishing message":"Message";
- if(code)lsSet("gl-vanish:"+code,vanMode?"1":"0")}
+function chatStop(){
+ if(chatUnsub)chatUnsub();chatUnsub=null;
+ chatMsgs=[];shownIds=[];clearReply();
+ $("chat").hidden=true;markTab()}
+function toggleChat(){
+ if(chatOn()){lsSet("gl-chat-on","0");chatStop()}
+ else{lsSet("gl-chat-on","1");if(code&&!spect&&doc&&doc.guest)chatStart()}}
 function chatVisible(){return !$("pane-play").hidden&&!$("chat").hidden&&!document.hidden}
 function onlyEmoji(t){
  if(!t||t.length>16)return false;
- try{return /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s)+$/u.test(t)&&/\p{Extended_Pictographic}/u.test(t)}catch(e){return false}}
-function vanishLeft(m,now){
- // ms left before this message should go; Infinity if not counting yet
- if(now-m.ts>VANISH_MAX)return 0;
- if(m.uid===uid)return Infinity;          // sender waits for the recipient to see it
- var seen=vanSeen[m.id];
- if(!seen)return Infinity;
- return VANISH_MS-(now-seen)}
+ try{return /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f|\s)+$/u.test(t)&&/\p{Extended_Pictographic}/u.test(t)}catch(e){return false}}
+function msgId(m){return m.id||(m.uid+":"+m.ts)}
+function findMsg(id){for(var i=0;i<chatMsgs.length;i++)if(msgId(chatMsgs[i])===id)return chatMsgs[i];return null}
 function dropVanished(m){
  if(!m.id||vanDeleting[m.id])return;
  vanDeleting[m.id]=1;
  if(be.chatDelete)be.chatDelete(code,m.id).catch(function(){})}
+/* Legacy vanish messages: gone 10s after the recipient first sees them. */
+function vanishCheck(m,vis,now){
+ if(now-m.ts>VANISH_MAX){dropVanished(m);return false}
+ if(m.uid!==uid&&vis&&!vanSeen[m.id]){vanSeen[m.id]=now;setTimeout(function(){dropVanished(m)},VANISH_MS)}
+ return true}
+function quoteText(m){return m.img?"Photo":(m.text||"").slice(0,100)}
+function msgNode(m){
+ var mine=m.uid===uid,div=document.createElement("div");
+ div.className="msg "+(mine?"me":"them");div.dataset.id=msgId(m);
+ var rt=m.replyTo;
+ if(rt&&typeof rt==="object"){
+  var q=document.createElement("span");q.className="q";q.dataset.jump=String(rt.id||"");
+  var b=document.createElement("b");b.textContent=rt.uid===uid?"You":(rt.name||"Opponent");
+  q.appendChild(b);q.appendChild(document.createTextNode(rt.kind==="photo"?"\uD83D\uDCF7 Photo":String(rt.text||"")));
+  div.appendChild(q)}
+ if(m.img&&String(m.img).indexOf("data:image/")===0){
+  div.classList.add("pic");
+  var im=document.createElement("img");im.src=m.img;im.alt="Photo from "+(mine?"you":(m.name||"opponent"));
+  im.loading="lazy";im.draggable=false;
+  im.addEventListener("load",function(){var log=$("chatLog");if(log.dataset.stick==="1")log.scrollTop=log.scrollHeight});
+  div.appendChild(im)}
+ else{
+  div.appendChild(document.createTextNode(m.text||""));
+  if(onlyEmoji(m.text)&&!rt)div.classList.add("big")}
+ if(m.vanish){var vt=document.createElement("small");vt.textContent="vanishing message";div.appendChild(vt)}
+ var sm=document.createElement("small");
+ sm.textContent=(mine?"You":m.name||"Opponent")+" · "+new Date(m.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+ div.appendChild(sm);
+ var rb=document.createElement("button");rb.type="button";rb.className="rbtn";rb.setAttribute("aria-label","Reply");rb.textContent="\u21A9";
+ div.appendChild(rb);
+ return div}
+/* Adds new messages to the end instead of rebuilding the whole list. */
 function renderChat(){
  var log=$("chatLog");if(!log)return;
  var near=log.scrollHeight-log.scrollTop-log.clientHeight<40;
- var now=Date.now(),vis=chatVisible(),anyVan=false,shown=0;
- log.innerHTML="";
- chatMsgs.forEach(function(m){
-  if(m.vanish){
-   if(m.uid!==uid&&vis&&!vanSeen[m.id])vanSeen[m.id]=now;
-   var left=vanishLeft(m,now);
-   if(left<=0){dropVanished(m);return}
-   anyVan=true}
-  var mine=m.uid===uid,div=document.createElement("div");
-  div.className="msg "+(mine?"me":"them");
-  if(m.img&&String(m.img).indexOf("data:image/")===0){
-   div.classList.add("pic");
-   var im=document.createElement("img");im.src=m.img;im.alt="Photo from "+(mine?"you":(m.name||"opponent"));
-   im.loading="lazy";im.addEventListener("click",function(){lightbox(m.img)});
-   im.addEventListener("load",function(){if(near)log.scrollTop=log.scrollHeight});
-   div.appendChild(im)}
-  else{
-   div.appendChild(document.createTextNode(m.text||""));
-   if(onlyEmoji(m.text))div.classList.add("big")}
-  if(m.vanish){
-   div.classList.add("van");
-   var vt=document.createElement("span");vt.className="van-t";
-   var lf=vanishLeft(m,now);
-   if(lf===Infinity)vt.textContent=mine?"vanishes once "+oppName()+" sees it":"vanishes after you read it";
-   else{vt.textContent="vanishes in "+Math.max(1,Math.ceil(lf/1000))+"s";if(lf<700)div.classList.add("gone")}
-   div.appendChild(vt)}
-  var sm=document.createElement("small");
-  sm.textContent=(mine?"You":m.name||"Opponent")+" · "+new Date(m.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
-  div.appendChild(sm);log.appendChild(div);shown++});
- if(!shown){var e=document.createElement("p");e.className="cap";
-  e.textContent=chatMsgs.length?"Nothing left here — vanished messages are gone for both of you.":"Say hello — messages stay with this game unless you switch Vanish on.";
-  log.appendChild(e)}
+ var vis=chatVisible(),now=Date.now();
+ var list=chatMsgs.filter(function(m){return !m.vanish||vanishCheck(m,vis,now)});
+ var ids=list.map(msgId),prefix=shownIds.length<=ids.length;
+ for(var i=0;prefix&&i<shownIds.length;i++)if(shownIds[i]!==ids[i])prefix=false;
+ if(!prefix){log.innerHTML="";shownIds=[]}
+ var empty=log.querySelector(".cap");if(empty)empty.remove();
+ for(var j=shownIds.length;j<list.length;j++){log.appendChild(msgNode(list[j]));shownIds.push(ids[j])}
+ if(!list.length){var e=document.createElement("p");e.className="cap";
+  e.textContent="Say hello — messages stay with this game.";log.appendChild(e)}
  if(near||!log.dataset.init){log.scrollTop=log.scrollHeight;log.dataset.init="1"}
- if(anyVan&&!vanTick)vanTick=setInterval(function(){if(code)renderChat()},500);
- if(!anyVan&&vanTick){clearInterval(vanTick);vanTick=null}
+ log.dataset.stick=near?"1":"0";
  markTab()}
 function lightbox(src){
  var d=document.createElement("div");d.className="lightbox";d.setAttribute("role","dialog");d.setAttribute("aria-label","Photo");
@@ -1693,16 +1754,34 @@ function unread(){
  if(!code)return 0;
  var seen=+(lsGet("gl-chatseen:"+code+":"+uid)||0),n=0;
  chatMsgs.forEach(function(m){if(m.uid!==uid&&m.ts>seen)n++});return n}
+/* The Play-tab badge only exists while chat is unlocked. */
 function markTab(){
  var t=$("tab-play");if(!t)return;
- var playing=!$("pane-play").hidden&&!document.hidden;
- if(playing&&code&&chatMsgs.length)lsSet("gl-chatseen:"+code+":"+uid,String(chatMsgs[chatMsgs.length-1].ts));
- var n=playing?0:unread();
+ var on=!!chatUnsub,playing=!$("pane-play").hidden&&!document.hidden;
+ if(on&&playing&&code&&chatMsgs.length)lsSet("gl-chatseen:"+code+":"+uid,String(chatMsgs[chatMsgs.length-1].ts));
+ var n=(!on||playing)?0:unread();
  t.innerHTML="Play"+(n?'<span class="badge">'+n+'</span>':"")}
+function startReply(m){
+ replyTo={id:msgId(m),uid:m.uid,name:(m.uid===uid?meName():(m.name||"Opponent")).slice(0,40),text:quoteText(m),kind:m.img?"photo":"text"};
+ var q=$("chatReplyQ");q.innerHTML="";
+ var b=document.createElement("b");b.textContent=m.uid===uid?"You":replyTo.name;
+ q.appendChild(b);q.appendChild(document.createTextNode(" · "+(replyTo.kind==="photo"?"\uD83D\uDCF7 Photo":replyTo.text)));
+ $("chatReply").hidden=false;
+ hideReplyBtns();
+ $("chatText").focus({preventScroll:true})}
+function clearReply(){replyTo=null;var r=$("chatReply");if(r)r.hidden=true}
+function hideReplyBtns(){document.querySelectorAll("#chatLog .msg.showreply").forEach(function(n){n.classList.remove("showreply")})}
+function jumpTo(id){
+ var log=$("chatLog"),el=null;
+ log.querySelectorAll(".msg").forEach(function(n){if(n.dataset.id===id)el=n});
+ if(!el)return;
+ log.scrollTop=Math.max(0,el.offsetTop-log.clientHeight/2+el.offsetHeight/2);
+ el.classList.add("flash");setTimeout(function(){el.classList.remove("flash")},1400)}
 function postChat(body){
  if(!be||!code||spect)return Promise.resolve(false);
  body.uid=uid;body.by=side;body.name=meName();body.ts=Date.now();
- if(vanMode)body.vanish=true;
+ if(replyTo)body.replyTo=replyTo;
+ clearReply();
  return be.chatSend(code,body).then(function(){return true},function(){
   say(body.img?"Photo not sent. Check your connection and try again.":"Message not sent. Check your connection.");return false})}
 function sendChat(text){
@@ -1746,8 +1825,6 @@ function shrinkPhoto(file){
   var i=$("chatText"),a=i.selectionStart==null?i.value.length:i.selectionStart,z=i.selectionEnd==null?a:i.selectionEnd;
   i.value=(i.value.slice(0,a)+b.textContent+i.value.slice(z)).slice(0,500);
   var p=a+b.textContent.length;
-  /* desktop: put the cursor back in the box after the emoji. On phones this
-     would pop the keyboard over the palette, so leave focus alone there. */
   if(window.matchMedia&&matchMedia("(pointer:fine)").matches)i.focus({preventScroll:true});
   try{i.setSelectionRange(p,p)}catch(err){}});
  /* photos */
@@ -1760,10 +1837,53 @@ function shrinkPhoto(file){
   shrinkPhoto(file).then(function(data){return postChat({img:data})})
    .catch(function(e){say(String(e.message)==="too big"?"That photo is too large to send, even shrunk.":"Couldn't read that picture. Try a JPEG or PNG.")})
    .then(function(){btn.disabled=false})});
- /* vanish toggle */
- $("chatVanish").addEventListener("click",function(){setVanish(!vanMode)});
- /* start countdowns the moment the chat comes into view */
- document.addEventListener("visibilitychange",function(){if(code&&!document.hidden)renderChat()})})();
+ $("chatReplyX").addEventListener("click",clearReply);
+ /* Reply gestures: swipe a message right, or press and hold it for the
+    reply button. Vertical drags are left to the browser for scrolling. */
+ var log=$("chatLog"),g=null;
+ log.addEventListener("pointerdown",function(e){
+  var el=e.target.closest(".msg");if(!el||e.target.closest(".rbtn"))return;
+  if(e.pointerType==="mouse"&&e.button!==0)return;
+  g={el:el,x:e.clientX,y:e.clientY,dx:0,swipe:false,held:false,id:e.pointerId};
+  g.timer=setTimeout(function(){if(!g||g.swipe)return;g.held=true;hideReplyBtns();el.classList.add("showreply");
+   if(navigator.vibrate)try{navigator.vibrate(10)}catch(err){}},500)});
+ log.addEventListener("pointermove",function(e){
+  if(!g||e.pointerId!==g.id)return;
+  var dx=e.clientX-g.x,dy=e.clientY-g.y;
+  if(!g.swipe){
+   if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){clearTimeout(g.timer);g=null;return}
+   if(dx>12&&dx>Math.abs(dy)*1.5){g.swipe=true;clearTimeout(g.timer);g.el.classList.add("drag");
+    try{log.setPointerCapture(e.pointerId)}catch(err){}}}
+  if(g.swipe){g.dx=Math.max(0,Math.min(dx,90));g.el.style.transform="translateX("+g.dx+"px)"}});
+ function endGesture(e){
+  if(!g||(e&&e.pointerId!==g.id))return;
+  clearTimeout(g.timer);
+  var el=g.el;
+  if(g.swipe){el.classList.remove("drag");el.style.transform="";suppressClick=Date.now();
+   if(g.dx>=60){var m=findMsg(el.dataset.id);if(m)startReply(m)}}
+  if(g.held)suppressClick=Date.now();
+  g=null}
+ log.addEventListener("pointerup",endGesture);
+ log.addEventListener("pointercancel",function(e){if(g){clearTimeout(g.timer);g.el.classList.remove("drag");g.el.style.transform="";g=null}});
+ log.addEventListener("contextmenu",function(e){if(e.target.closest(".msg"))e.preventDefault()});
+ log.addEventListener("click",function(e){
+  var rb=e.target.closest(".rbtn");
+  if(rb){var m=findMsg(rb.closest(".msg").dataset.id);if(m)startReply(m);return}
+  if(Date.now()-suppressClick<350)return;
+  var q=e.target.closest(".q");if(q){jumpTo(q.dataset.jump);return}
+  var im=e.target.closest(".msg.pic img");if(im){lightbox(im.src);return}
+  hideReplyBtns()});
+ /* Unlock gesture: three quick taps on your second move in the move sheet. */
+ var taps=[],down=null;
+ $("sheet").addEventListener("pointerdown",function(e){down={x:e.clientX,y:e.clientY}});
+ $("sheet").addEventListener("pointerup",function(e){
+  var c=e.target.closest('[data-myn="2"]');
+  if(!c||!down||Math.abs(e.clientX-down.x)>10||Math.abs(e.clientY-down.y)>10){taps=[];down=null;return}
+  down=null;
+  var now=Date.now();taps=taps.filter(function(t){return now-t<900});taps.push(now);
+  if(taps.length>=3){taps=[];toggleChat()}});
+ /* catch legacy vanish messages that come into view */
+ document.addEventListener("visibilitychange",function(){if(code&&chatUnsub&&!document.hidden)renderChat()})})();
 
 /* ---------- lobby ---------- */
 function lobbyMsg(id,t){var el=$(id);if(el)el.textContent=t}
@@ -1961,7 +2081,8 @@ function tab(which){
 
 /* ---------- boot: deep links ---------- */
 function boot(){
- var t=$("tab-online");if(t)t.addEventListener("click",function(){if(ui.review)exitReview();showTab("online")});
+ var t=$("tab-online");if(t){t.addEventListener("click",function(){if(ui.review)exitReview();showTab("online")});
+  t.addEventListener("pointerdown",function(){if(cfg||MOCK)start().catch(function(){})},{once:true})}
  var m=location.hash.match(/^#(join|g)=([A-Za-z0-9]{6})$/);
  if(!cfg&&!MOCK){if(m)showTab("online");return}
  if(!m){
