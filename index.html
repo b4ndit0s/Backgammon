@@ -180,6 +180,7 @@ input.txt:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .msg .van-t{display:block;font-size:10.5px;font-weight:600;color:var(--clay-d);margin-top:1px}
 .msg.gone{opacity:0;transform:scale(.96);transition:opacity .35s,transform .35s}
 .chatlog{position:relative}
+.chatmore{display:block;margin:2px auto 8px;font-size:12.5px;padding:5px 12px}
 .msg{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .18s ease}
 .msg.drag{transition:none}
 .msg .q{display:block;border-left:3px solid var(--ink-3);border-radius:0;background:var(--felt);padding:3px 8px;margin:0 0 4px;font-size:12.5px;line-height:1.35;color:var(--ink-2);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1676,19 +1677,44 @@ document.addEventListener("visibilitychange",function(){
    the old Vanish option still disappear 10 seconds after being seen. */
 var VANISH_MS=window.GAMMON_VANISH_MS||10000,VANISH_MAX=86400000;
 var vanSeen={},vanDeleting={},shownIds=[],replyTo=null,suppressClick=0;
+/* The live feed holds the latest CHAT_PAGE messages. Anything older, whether
+   pushed out of that window by new messages or fetched with "Earlier
+   messages", is kept in chatOld so it doesn't disappear from view. */
+var CHAT_PAGE=60,chatLive=[],chatOld=[],chatMore=false,chatLoading=false;
+function chatMerge(){
+ var seen={},all=chatOld.concat(chatLive).filter(function(m){var k=msgId(m);if(seen[k])return false;seen[k]=1;return true});
+ all.sort(function(a,b){return a.ts-b.ts});chatMsgs=all}
+function chatFeed(list){
+ list=list||[];
+ if(list.length>=CHAT_PAGE){
+  var oldest=list[0].ts,ids={};list.forEach(function(m){ids[msgId(m)]=1});
+  chatLive.forEach(function(m){if(!ids[msgId(m)]&&m.ts<oldest)chatOld.push(m)});
+  if(!chatOld.length)chatMore=true}
+ chatLive=list;chatMerge();renderChat()}
+function loadOlder(){
+ if(chatLoading||!chatMsgs.length||!be.chatOlder)return;
+ chatLoading=true;var btn=$("chatMore");if(btn){btn.disabled=true;btn.textContent="Loading…"}
+ var log=$("chatLog"),h0=log.scrollHeight,t0=log.scrollTop,c0=code;
+ be.chatOlder(code,chatMsgs[0].ts,CHAT_PAGE).then(function(got){
+  if(code!==c0)return;
+  chatOld=got.concat(chatOld);chatMore=got.length>=CHAT_PAGE;chatMerge();
+  log.dataset.init="1";renderChat();
+  log.scrollTop=t0+(log.scrollHeight-h0)})
+ .catch(function(){say("Couldn't load earlier messages. Check your connection.")})
+ .then(function(){chatLoading=false;var b=$("chatMore");if(b){b.disabled=false;b.textContent="Earlier messages"}})}
 function chatOn(){return lsGet("gl-chat-on")==="1"}
 function chatStart(){
  if(!be||!code||spect)return;
  if(!chatOn()){chatStop();return}
  if(chatUnsub)return;
- chatMsgs=[];shownIds=[];vanSeen={};
+ chatMsgs=[];shownIds=[];vanSeen={};chatLive=[];chatOld=[];chatMore=false;
  $("chatLog").innerHTML="";delete $("chatLog").dataset.init;
  $("chat").hidden=false;
  $("chatWho").textContent="with "+oppName();
- chatUnsub=be.chatWatch(code,function(list){chatMsgs=list||[];renderChat()})}
+ chatUnsub=be.chatWatch(code,chatFeed)}
 function chatStop(){
  if(chatUnsub)chatUnsub();chatUnsub=null;
- chatMsgs=[];shownIds=[];clearReply();
+ chatMsgs=[];shownIds=[];chatLive=[];chatOld=[];chatMore=false;clearReply();
  $("chat").hidden=true;markTab()}
 function toggleChat(){
  if(chatOn()){lsSet("gl-chat-on","0");chatStop()}
@@ -1702,6 +1728,7 @@ function findMsg(id){for(var i=0;i<chatMsgs.length;i++)if(msgId(chatMsgs[i])===i
 function dropVanished(m){
  if(!m.id||vanDeleting[m.id])return;
  vanDeleting[m.id]=1;
+ chatOld=chatOld.filter(function(x){return x.id!==m.id});
  if(be.chatDelete)be.chatDelete(code,m.id).catch(function(){})}
 /* Legacy vanish messages: gone 10s after the recipient first sees them. */
 function vanishCheck(m,vis,now){
@@ -1743,7 +1770,11 @@ function renderChat(){
  var ids=list.map(msgId),prefix=shownIds.length<=ids.length;
  for(var i=0;prefix&&i<shownIds.length;i++)if(shownIds[i]!==ids[i])prefix=false;
  if(!prefix){log.innerHTML="";shownIds=[]}
- var empty=log.querySelector(".cap");if(empty)empty.remove();
+ var empty=log.querySelector("p.cap");if(empty)empty.remove();
+ var mb=$("chatMore");
+ if(chatMore&&!mb){mb=document.createElement("button");mb.type="button";mb.id="chatMore";mb.className="btn chatmore";mb.textContent="Earlier messages";
+  mb.addEventListener("click",loadOlder);log.insertBefore(mb,log.firstChild)}
+ else if(!chatMore&&mb)mb.remove();
  for(var j=shownIds.length;j<list.length;j++){log.appendChild(msgNode(list[j]));shownIds.push(ids[j])}
  if(!list.length){var e=document.createElement("p");e.className="cap";
   e.textContent="Say hello — messages stay with this game.";log.appendChild(e)}

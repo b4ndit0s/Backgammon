@@ -21,6 +21,7 @@
      presenceWatch(code, cb) -> unsubscribe             {uid: last seen} for both players
      chatSend(code, m)       -> Promise
      chatDelete(code, id)    -> Promise                 removes a vanishing message
+     chatOlder(code, ts, n) -> Promise<[msg]>         up to n messages sent before ts
      chatWatch(code, cb)     -> unsubscribe             last 60 messages, oldest first, with ids
    An account is {uid, anon, email, name}. */
 (function () {
@@ -150,6 +151,11 @@
 
       chatDelete: function (code, id) {
         return matches.doc(code).collection("chat").doc(id).delete();
+      },
+
+      chatOlder: function (code, beforeTs, n) {
+        return matches.doc(code).collection("chat").orderBy("ts").endBefore(beforeTs).limitToLast(n).get()
+          .then(function (q) { return q.docs.map(function (d) { var m = d.data(); m.id = d.id; return m; }); });
       },
 
       chatWatch: function (code, cb) {
