@@ -149,7 +149,7 @@ input.txt:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .share{font-family:var(--font-m);font-size:12px;word-break:break-all;background:var(--sunken);padding:8px 10px;border-radius:7px;color:var(--ink-2)}
 .chat{margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
 .chat .hd{display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-bottom:1px solid var(--line)}
-.chatlog{max-height:200px;min-height:56px;overflow-y:auto;padding:9px 11px;display:flex;flex-direction:column;gap:6px}
+.chatlog{max-height:300px;min-height:56px;overflow-y:auto;padding:9px 11px;display:flex;flex-direction:column;gap:6px}
 .msg{max-width:84%;padding:6px 10px;border-radius:12px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
 .msg.me{align-self:flex-end;background:var(--blue-bg);border-bottom-right-radius:4px}
 .msg.them{align-self:flex-start;background:var(--clay-bg);border-bottom-left-radius:4px}
@@ -178,11 +178,14 @@ input.txt:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .msg .van-t{display:block;font-size:10.5px;font-weight:600;color:var(--clay-d);margin-top:1px}
 .msg.gone{opacity:0;transform:scale(.96);transition:opacity .35s,transform .35s}
 .chatlog{position:relative}
-.chatmore{display:block;margin:2px auto 8px;font-size:12.5px;padding:5px 12px}
+.chatmore{display:flex;justify-content:center;gap:8px;margin:2px 0 8px;flex:0 0 auto}
+.chatmore .btn{font-size:12.5px;padding:5px 12px}
 .msg{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .18s ease}
 .msg.drag{transition:none}
 .msg .q{display:block;border-left:3px solid var(--ink-3);border-radius:0;background:var(--felt);padding:3px 8px;margin:0 0 4px;font-size:12.5px;line-height:1.35;color:var(--ink-2);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msg .q b{display:block;font-size:11.5px;color:var(--ink)}
+.msg .q.open{white-space:pre-wrap;overflow-wrap:anywhere;text-overflow:clip}
+.msg .q .qi{display:block;max-width:100%;max-height:160px;margin-top:3px;border-radius:4px}
 .msg.big .q{font-size:12.5px}
 .msg.pic .q{margin:2px 2px 4px}
 .rbtn{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .12s}
@@ -1688,17 +1691,30 @@ function chatFeed(list){
   chatLive.forEach(function(m){if(!ids[msgId(m)]&&m.ts<oldest)chatOld.push(m)});
   if(!chatOld.length)chatMore=true}
  chatLive=list;chatMerge();renderChat()}
-function loadOlder(){
+/* "Earlier messages" loads one more page; "All messages" keeps going until
+   the start of the conversation. Either way you stay where you were reading. */
+function loadOlder(all){
  if(chatLoading||!chatMsgs.length||!be.chatOlder)return;
- chatLoading=true;var btn=$("chatMore");if(btn){btn.disabled=true;btn.textContent="Loading…"}
- var log=$("chatLog"),h0=log.scrollHeight,t0=log.scrollTop,c0=code;
- be.chatOlder(code,chatMsgs[0].ts,CHAT_PAGE).then(function(got){
+ chatLoading=true;
+ var bar=$("chatMore");if(bar)bar.querySelectorAll("button").forEach(function(b){b.disabled=true});
+ var lb=bar&&bar.querySelector(all?".cm-all":".cm-one");if(lb)lb.textContent="Loading…";
+ var log=$("chatLog"),h0=log.scrollHeight,t0=log.scrollTop,c0=code,got=[];
+ function step(before){
+  return be.chatOlder(c0,before,CHAT_PAGE).then(function(page){
+   got=page.concat(got);
+   if(all&&page.length>=CHAT_PAGE&&code===c0)return step(page[0].ts);
+   return page.length>=CHAT_PAGE})}
+ step(chatMsgs[0].ts).then(function(more){
   if(code!==c0)return;
-  chatOld=got.concat(chatOld);chatMore=got.length>=CHAT_PAGE;chatMerge();
+  chatOld=got.concat(chatOld);chatMore=more;chatMerge();
   log.dataset.init="1";renderChat();
   log.scrollTop=t0+(log.scrollHeight-h0)})
- .catch(function(){say("Couldn't load earlier messages. Check your connection.")})
- .then(function(){chatLoading=false;var b=$("chatMore");if(b){b.disabled=false;b.textContent="Earlier messages"}})}
+ .catch(function(){
+  if(got.length&&code===c0){chatOld=got.concat(chatOld);chatMerge();renderChat();log.scrollTop=t0+(log.scrollHeight-h0)}
+  say("Couldn't load earlier messages. Check your connection.")})
+ .then(function(){chatLoading=false;var b=$("chatMore");if(b){
+  b.querySelectorAll("button").forEach(function(x){x.disabled=false});
+  b.querySelector(".cm-one").textContent="Earlier messages";b.querySelector(".cm-all").textContent="All messages"}})}
 function chatOn(){return lsGet("gl-chat-on")==="1"}
 function chatStart(){
  if(!be||!code||spect)return;
@@ -1740,7 +1756,8 @@ function msgNode(m){
  if(rt&&typeof rt==="object"){
   var q=document.createElement("span");q.className="q";q.dataset.jump=String(rt.id||"");
   var b=document.createElement("b");b.textContent=rt.uid===uid?"You":(rt.name||"Opponent");
-  q.appendChild(b);q.appendChild(document.createTextNode(rt.kind==="photo"?"\uD83D\uDCF7 Photo":String(rt.text||"")));
+  var qt=document.createElement("span");qt.className="qt";qt.textContent=rt.kind==="photo"?"\uD83D\uDCF7 Photo":String(rt.text||"");
+  q.appendChild(b);q.appendChild(qt);
   div.appendChild(q)}
  if(m.img&&String(m.img).indexOf("data:image/")===0){
   div.classList.add("pic");
@@ -1769,8 +1786,11 @@ function renderChat(){
  if(!prefix){log.innerHTML="";shownIds=[]}
  var empty=log.querySelector("p.cap");if(empty)empty.remove();
  var mb=$("chatMore");
- if(chatMore&&!mb){mb=document.createElement("button");mb.type="button";mb.id="chatMore";mb.className="btn chatmore";mb.textContent="Earlier messages";
-  mb.addEventListener("click",loadOlder);log.insertBefore(mb,log.firstChild)}
+ if(chatMore&&!mb){mb=document.createElement("div");mb.id="chatMore";mb.className="chatmore";
+  mb.innerHTML='<button type="button" class="btn cm-one">Earlier messages</button><button type="button" class="btn cm-all">All messages</button>';
+  mb.querySelector(".cm-one").addEventListener("click",function(){loadOlder(false)});
+  mb.querySelector(".cm-all").addEventListener("click",function(){loadOlder(true)});
+  log.insertBefore(mb,log.firstChild)}
  else if(!chatMore&&mb)mb.remove();
  for(var j=shownIds.length;j<list.length;j++){log.appendChild(msgNode(list[j]));shownIds.push(ids[j])}
  if(!list.length){var e=document.createElement("p");e.className="cap";
@@ -1806,6 +1826,16 @@ function startReply(m){
  $("chatText").focus({preventScroll:true})}
 function clearReply(){replyTo=null;var r=$("chatReply");if(r)r.hidden=true}
 function hideReplyBtns(){document.querySelectorAll("#chatLog .msg.showreply").forEach(function(n){n.classList.remove("showreply")})}
+/* Tap a quote to show the whole quoted message in place; tap again to shrink it. */
+function toggleQuote(q){
+ var m=q.closest(".msg"),rt=(findMsg(m.dataset.id)||{}).replyTo||{},orig=findMsg(q.dataset.jump),qt=q.querySelector(".qt");
+ var log=$("chatLog"),atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<40;
+ if(q.classList.toggle("open")){
+  if(orig&&orig.img&&String(orig.img).indexOf("data:image/")===0){
+   qt.textContent="";var im=document.createElement("img");im.className="qi";im.src=orig.img;im.alt="Quoted photo";qt.appendChild(im)}
+  else qt.textContent=orig&&orig.text?orig.text:String(rt.text||"")}
+ else qt.textContent=rt.kind==="photo"?"\uD83D\uDCF7 Photo":String(rt.text||"");
+ if(atEnd)log.scrollTop=log.scrollHeight}
 function jumpTo(id){
  var log=$("chatLog"),el=null;
  log.querySelectorAll(".msg").forEach(function(n){if(n.dataset.id===id)el=n});
@@ -1927,7 +1957,7 @@ function shrinkPhoto(file){
   var rb=e.target.closest(".rbtn");
   if(rb){var m=findMsg(rb.closest(".msg").dataset.id);if(m)startReply(m);return}
   if(Date.now()-suppressClick<350)return;
-  var q=e.target.closest(".q");if(q){jumpTo(q.dataset.jump);return}
+  var q=e.target.closest(".q");if(q){toggleQuote(q);return}
   var im=e.target.closest(".msg.pic img");if(im){lightbox(im.src);return}
   hideReplyBtns()});
  /* Unlock gesture: three quick taps on your second move in the move sheet. */
